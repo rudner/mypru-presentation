@@ -2042,18 +2042,22 @@ class Component extends DCLogic {
     text('- ' + peso(tp), C.prov, y, 10, { bold: true, align: 'right' });
     text(peso(tgap), C.gap, y, 10, { bold: true, color: '#DA291C', align: 'right' });
 
-    // ---------- page 2
-    page();
-    rect(0, 0, W, 54, '#DA291C');
-    text('Your plan on one page · continued', M, 33, 13, { bold: true, color: '#FFFFFF' });
-    text(name, W - M, 33, 10, { color: '#FFFFFF', align: 'right' });
-    y = 88;
+    // ---------- page 2 (flows onto another page when it runs out of room)
+    const p2head = () => {
+      page();
+      rect(0, 0, W, 54, '#DA291C');
+      text('Your plan on one page · continued', M, 33, 13, { bold: true, color: '#FFFFFF' });
+      text(name, W - M, 33, 10, { color: '#FFFFFF', align: 'right' });
+      return 88;
+    };
+    const need = (h) => { if (y + h > H - 66) y = p2head(); };
+    y = p2head();
     text('Your priorities', M, y, 14, { bold: true, color: '#750E18' });
     y += 8;
     const pr = V.priRows || [];
     if (!pr.length) { y += 16; text('No priorities chosen yet.', M, y, 10, { color: '#5E5552' }); y += 8; }
     pr.forEach((q) => {
-      y += 22;
+      y += 22; need(30);
       rect(M, y - 13, 18, 18, '#DDBFA5');
       text(String(q.rank), M + 9, y, 10, { bold: true, align: 'center' });
       text(fit(q.title, W - 2 * M - 170, 11), M + 28, y - 1, 11, { bold: true });
@@ -2063,14 +2067,14 @@ class Component extends DCLogic {
       y += 14;
     });
     if (V.hasOtherOpen) { y += 20; text(fit('Also open: ' + V.otherOpenTxt, W - 2 * M, 9), M, y, 9, { color: '#5E5552' }); }
-    y += 22;
+    y += 22; need(50);
     { const g = 8, bw = (W - 2 * M - g * 2) / 3;
       [['Total still to build', V.openGapTxt], ['Dated goals need a month', V.needMoTxt], ['Budget a month', V.willingTxt]].forEach(([k, val], i) => {
         const bx = M + i * (bw + g); rect(bx, y, bw, 46, '#FAF7F4');
         text(k, bx + 10, y + 16, 8.5, { color: '#5E5552' });
         text(clean(val), bx + 10, y + 35, 14, { bold: true });
       }); }
-    y += 76;
+    y += 76; need(6 + 30 * (V.sumTiers || []).length + 26);
     text('Where each level stands', M, y, 14, { bold: true, color: '#750E18' });
     y += 6;
     (V.sumTiers || []).forEach((t) => {
@@ -2081,26 +2085,33 @@ class Component extends DCLogic {
       text(t.txt, W - M, y + 4, 9.5, { bold: true, color: t.fg, align: 'right' });
       line(M, y + 22, W - M, y + 22, '#F4EFEB', 0.6);
     });
-    y += 52;
+    y += 52; need(82);
     text('Next steps', M, y, 14, { bold: true, color: '#750E18' });
     ['Your advisor prepares product recommendations for these priorities and your budget.', 'Meet again to go through the recommendations and the official illustrations.', 'Decide together and start your plan.'].forEach((t, i) => { y += 17; text((i + 1) + '.  ' + t, M, y, 10); });
     y += 22;
     text('Next appointment: ' + (this.fmtDate(V.nextDate) || 'to be scheduled'), M, y, 10, { bold: true });
-    y += 34;
+    y += 34; need(72);
     rect(M, y - 14, W - 2 * M, 1, '#D9CFC8');
     text('Important', M, y + 4, 10, { bold: true });
     y = para('This summary is a diagnostic tool based on information you provided. It illustrates general financial planning principles and is not financial, tax or legal advice. It is not a product proposal or illustration. Projected investment returns are not guaranteed. We recommend reviewing your plan every year, or sooner if your circumstances change.', M, y + 20, W - 2 * M, 8.5, 12, { color: '#5E5552' });
+    const contactH = ph ? 62 : 48;
+    const drawContact = (cy) => {
+      rect(M, cy, W - 2 * M, contactH, '#FAF7F4');
+      text('Questions about your plan? Contact your advisor', M + 14, cy + 18, 9, { color: '#5E5552' });
+      text(adv, M + 14, cy + 36, 13, { bold: true, color: '#750E18' });
+      if (ph) text('Mobile: ' + ph, M + 14, cy + 52, 10.5, { color: '#231F20' });
+      if (V.practice) text(V.practice, W - M - 14, cy + 18, 9.5, { bold: true, color: '#750E18', align: 'right' });
+      if (V.meetDateTxt) text('Prepared ' + V.meetDateTxt, W - M - 14, cy + 36, 9, { color: '#5E5552', align: 'right' });
+    };
+    // No room left on this page: put the contact box at the top of the next page instead of starting a near-empty page.
     y += 22;
-    rect(M, y, W - 2 * M, ph ? 62 : 48, '#FAF7F4');
-    text('Questions about your plan? Contact your advisor', M + 14, y + 18, 9, { color: '#5E5552' });
-    text(adv, M + 14, y + 36, 13, { bold: true, color: '#750E18' });
-    if (ph) text('Mobile: ' + ph, M + 14, y + 52, 10.5, { color: '#231F20' });
-    if (V.practice) text(V.practice, W - M - 14, y + 18, 9.5, { bold: true, color: '#750E18', align: 'right' });
-    if (V.meetDateTxt) text('Prepared ' + V.meetDateTxt, W - M - 14, y + 36, 9, { color: '#5E5552', align: 'right' });
+    const contactLater = y + contactH > H - 66;
+    if (!contactLater) drawContact(y);
     // ---------- explanations
     { const head = (cont) => { page(); rect(0, 0, W, 54, '#DA291C'); text('What each building block means' + (cont ? ' · continued' : ''), M, 33, 13, { bold: true, color: '#FFFFFF' }); text(name, W - M, 33, 10, { color: '#FFFFFF', align: 'right' }); return 86; };
       const pdfHow = (t) => String(t || '').replace(/; you can change the × number/g, '').replace(/the client’s/g, 'your').replace(/ Add each [^.]*\./g, '').replace(/, worked out from the assets you enter below/g, ', based on your assets');
       let ey = head(false) - 8;
+      if (contactLater) { drawContact(ey - 4); ey += contactH + 18; }
       ey = para('Goal = what you need. Provision = what you already have. Gap = what is still to build.', M, ey, W - 2 * M, 9.5, 13, { color: '#5E5552' });
       [['Wealth Protection', base], ['Wealth Accumulation', mid], ['Wealth Succession', top]].forEach(([lvl, list]) => {
         if (ey > H - 140) ey = head(true);
