@@ -1967,16 +1967,35 @@ class Component extends DCLogic {
       Shortfall: { bg: '#FFFFFF', bd: '#DA291C', fg: '#231F20', st: '#DA291C', sub: '#5E5552' },
       'Not set': { bg: '#F4EFEB', bd: '#D9CFC8', fg: '#5E5552', st: '#5E5552', sub: '#5E5552' }
     };
-    const block = (b, x, y, w, h, onRoof) => {
-      const st = STY[b.rank ? 'Planned' : b.statusLabel] || STY['Not set'];
-      rect(x, y, w, h, st.bg, st.bd, 1.2);
-      // On the red roof, a white frame keeps the block visible (a red Priority block would otherwise vanish).
-      if (onRoof) rect(x - 1.5, y - 1.5, w + 3, h + 3, null, '#FFFFFF', 3);
-      const nl = wrap(b.title, w - 10, 8, true).slice(0, 2);
-      nl.forEach((l, i) => text(l, x + w / 2, y + 13 + i * 9.5, 8, { bold: true, color: st.fg, align: 'center' }));
-      text(b.statusLabel, x + w / 2, y + 36, 7.5, { bold: true, color: st.st, align: 'center' });
-      text(clean(b.bigTxt).replace('—', '-'), x + w / 2, y + 52, 11, { bold: true, color: st.fg, align: 'center' });
-      text(fit(b.subTxt, w - 8, 6.5), x + w / 2, y + h - 8, 6.5, { color: st.sub, align: 'center' });
+    // rounded rectangle (top-down coordinates), drawn with Bezier corners
+    const rrect = (x, y, w, h, r, fill, stroke, lw) => {
+      const k = 0.5523 * r, P = (px, py) => f(px) + ' ' + f(H - py);
+      if (fill) ops.push(rgb(fill) + ' rg');
+      if (stroke) ops.push(rgb(stroke) + ' RG ' + f(lw || 0.8) + ' w');
+      ops.push(P(x + r, y) + ' m ' + P(x + w - r, y) + ' l ' + P(x + w - r + k, y) + ' ' + P(x + w, y + r - k) + ' ' + P(x + w, y + r) + ' c '
+        + P(x + w, y + h - r) + ' l ' + P(x + w, y + h - r + k) + ' ' + P(x + w - r + k, y + h) + ' ' + P(x + w - r, y + h) + ' c '
+        + P(x + r, y + h) + ' l ' + P(x + r - k, y + h) + ' ' + P(x, y + h - r + k) + ' ' + P(x, y + h - r) + ' c '
+        + P(x, y + r) + ' l ' + P(x, y + r - k) + ' ' + P(x + r - k, y) + ' ' + P(x + r, y) + ' c h ' + (fill && stroke ? 'B' : fill ? 'f' : 'S'));
+    };
+    // status pill colours, matching the house on screen
+    const PILL = { Planned: ['#FFFFFF', '#750E18'], Covered: ['#750E18', '#FFFFFF'], Shortfall: ['#DA291C', '#FFFFFF'], 'Not set': ['#E5DCD5', '#5E5552'] };
+    const block = (b, x, y, w, h) => {
+      const key = b.rank ? 'Planned' : (STY[b.statusLabel] ? b.statusLabel : 'Not set');
+      const st = STY[key];
+      // tan ring, white frame, then the card itself (same look as the screen)
+      rrect(x - 3.5, y - 3.5, w + 7, h + 7, 9, '#E3C9B1');
+      rrect(x - 2, y - 2, w + 4, h + 4, 7.5, '#FFFFFF');
+      rrect(x, y, w, h, 6, st.bg, key === 'Shortfall' ? st.bd : null, 1);
+      const tsz = w < 130 ? 7 : 7.8;
+      const nl = wrap(String(b.title).toUpperCase(), w - 12, tsz, true).slice(0, 2);
+      const ty = y + 14;
+      nl.forEach((l, i) => text(l, x + w / 2, ty + i * 9, tsz, { bold: true, color: st.fg, align: 'center' }));
+      const lab = clean(b.statusLabel), lw2 = wid(lab, 7.5, true) + 16, py = ty + (nl.length - 1) * 9 + 6;
+      const pc = PILL[key];
+      rrect(x + w / 2 - lw2 / 2, py, lw2, 13, 6.5, pc[0]);
+      text(lab, x + w / 2, py + 9.4, 7.5, { bold: true, color: pc[1], align: 'center' });
+      text(clean(b.bigTxt).replace('—', '-'), x + w / 2, py + 27, 12, { bold: true, color: st.fg, align: 'center' });
+      text(fit(b.subTxt, w - 8, 6.5), x + w / 2, py + 37, 6.5, { color: st.sub, align: 'center' });
     };
 
     // ---------- page 1
@@ -1990,19 +2009,22 @@ class Component extends DCLogic {
     text(adv, W - M, 50, 11, { color: '#FFFFFF', align: 'right', bold: true });
     if (ph) text(ph, W - M, 66, 10, { color: '#FFFFFF', align: 'right' });
     text(V.meetDateTxt || '', W - M, ph ? 82 : 66, 10, { color: '#FFFFFF', align: 'right' });
-    let y = para(V.sumHeadline, M, 126, W - 2 * M, 14, 18, { bold: true, color: '#750E18' });
+    // keep the headline on one line so page 1 never runs into the footer
+    let hsz = 14; while (hsz > 10 && wid(V.sumHeadline, hsz, true) > W - 2 * M) hsz -= 0.5;
+    let y = para(V.sumHeadline, M, 126, W - 2 * M, hsz, 18, { bold: true, color: '#750E18' });
     const y0 = y + 6;
     // roof + estate
-    poly([[M + 20, y0 + 112], [W / 2, y0], [W - M - 20, y0 + 112]], '#DA291C');
+    poly([[M, y0 + 112], [W / 2, y0 - 8], [W - M, y0 + 112]], '#750E18');
+    poly([[M + 30, y0 + 112], [W / 2, y0 + 10], [W - M - 30, y0 + 112]], '#DA291C');
     const top = V.sumTop || [], mid = V.sumMid || [], base = V.sumBase || [];
-    if (top[0]) block(top[0], W / 2 - 80, y0 + 42, 160, 68, true);
+    if (top[0]) block(top[0], W / 2 - 80, y0 + 40, 160, 66);
     // walls
     rect(M + 30, y0 + 116, W - 2 * M - 60, 92, '#F8EFE6');
-    { const ix = M + 40, iw = W - 2 * M - 80, g = 8, bw = (iw - g * 2) / 3; mid.forEach((b, i) => block(b, ix + i * (bw + g), y0 + 124, bw, 76)); }
+    { const ix = M + 42, iw = W - 2 * M - 84, g = 12, bw = (iw - g * 2) / 3; mid.forEach((b, i) => block(b, ix + i * (bw + g), y0 + 124, bw, 76)); }
     // foundation
     rect(M, y0 + 212, W - 2 * M, 92, '#DDBFA5');
     rect(M, y0 + 302, W - 2 * M, 4, '#5E5552');
-    { const ix = M + 8, iw = W - 2 * M - 16, g = 8, bw = (iw - g * 3) / 4; base.forEach((b, i) => block(b, ix + i * (bw + g), y0 + 220, bw, 76)); }
+    { const ix = M + 10, iw = W - 2 * M - 20, g = 12, bw = (iw - g * 3) / 4; base.forEach((b, i) => block(b, ix + i * (bw + g), y0 + 220, bw, 76)); }
     // legend
     y = y0 + 324;
     let lx = M;
