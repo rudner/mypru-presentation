@@ -1967,9 +1967,11 @@ class Component extends DCLogic {
       Shortfall: { bg: '#FFFFFF', bd: '#DA291C', fg: '#231F20', st: '#DA291C', sub: '#5E5552' },
       'Not set': { bg: '#F4EFEB', bd: '#D9CFC8', fg: '#5E5552', st: '#5E5552', sub: '#5E5552' }
     };
-    const block = (b, x, y, w, h) => {
+    const block = (b, x, y, w, h, onRoof) => {
       const st = STY[b.rank ? 'Planned' : b.statusLabel] || STY['Not set'];
       rect(x, y, w, h, st.bg, st.bd, 1.2);
+      // On the red roof, a white frame keeps the block visible (a red Priority block would otherwise vanish).
+      if (onRoof) rect(x - 1.5, y - 1.5, w + 3, h + 3, null, '#FFFFFF', 3);
       const nl = wrap(b.title, w - 10, 8, true).slice(0, 2);
       nl.forEach((l, i) => text(l, x + w / 2, y + 13 + i * 9.5, 8, { bold: true, color: st.fg, align: 'center' }));
       text(b.statusLabel, x + w / 2, y + 36, 7.5, { bold: true, color: st.st, align: 'center' });
@@ -1993,7 +1995,7 @@ class Component extends DCLogic {
     // roof + estate
     poly([[M + 20, y0 + 112], [W / 2, y0], [W - M - 20, y0 + 112]], '#DA291C');
     const top = V.sumTop || [], mid = V.sumMid || [], base = V.sumBase || [];
-    if (top[0]) block(top[0], W / 2 - 80, y0 + 42, 160, 68);
+    if (top[0]) block(top[0], W / 2 - 80, y0 + 42, 160, 68, true);
     // walls
     rect(M + 30, y0 + 116, W - 2 * M - 60, 92, '#F8EFE6');
     { const ix = M + 40, iw = W - 2 * M - 80, g = 8, bw = (iw - g * 2) / 3; mid.forEach((b, i) => block(b, ix + i * (bw + g), y0 + 124, bw, 76)); }
